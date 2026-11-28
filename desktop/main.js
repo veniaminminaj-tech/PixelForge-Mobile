@@ -29,7 +29,7 @@ function createWindow() {
   win.once("ready-to-show", () => win.show());
   const page = app.isPackaged
     ? path.join(process.resourcesPath, "renderer", "index.html")
-    : path.join(__dirname, "..", "index.html");
+    : path.join(__dirname, "renderer.html");
   win.loadFile(page);
 }
 
