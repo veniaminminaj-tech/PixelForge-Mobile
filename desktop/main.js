@@ -19,6 +19,13 @@ function createWindow() {
     }
   });
 
+  win.webContents.on("did-finish-load", () => {
+    win.webContents.executeJavaScript(`
+      document.title = "PixelForge PC";
+      const edition = document.querySelector(".brand h1 span");
+      if (edition) edition.textContent = "PC";
+    `).catch(() => {});
+  });
   win.once("ready-to-show", () => win.show());
   const page = app.isPackaged
     ? path.join(process.resourcesPath, "renderer", "index.html")
