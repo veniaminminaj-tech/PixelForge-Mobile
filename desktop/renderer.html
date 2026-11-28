@@ -29,6 +29,10 @@ button,input{font:inherit}button{border:1px solid var(--line);background:var(--p
  <div class="section-title">Tools</div>
  <div class="toolgrid" id="tools">
   <button class="tool active" data-tool="brush"><span>✎</span><span>Brush</span></button>
+  <button class="tool" data-tool="pencil"><span>✏</span><span>Pencil</span></button>
+  <button class="tool" data-tool="marker"><span>▰</span><span>Marker</span></button>
+  <button class="tool" data-tool="airbrush"><span>☁</span><span>Airbrush</span></button>
+  <button class="tool" data-tool="calligraphy"><span>➤</span><span>Calligraphy</span></button>
   <button class="tool" data-tool="eraser"><span>▱</span><span>Eraser</span></button>
   <button class="tool" data-tool="fill"><span>▨</span><span>Fill</span></button>
   <button class="tool" data-tool="picker"><span>◉</span><span>Color Picker</span></button>
@@ -84,14 +88,29 @@ function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');cle
 function coords(e){const r=view.getBoundingClientRect();return {x:Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width)),y:Math.max(0,Math.min(H,(e.clientY-r.top)*H/r.height))};}
 function ctx(){return layers[active].canvas.getContext('2d');}
 function setupStroke(c){c.lineCap='round';c.lineJoin='round';c.lineWidth=brush;c.globalAlpha=opacity;c.strokeStyle=color;c.fillStyle=color;}
+function drawBrushSegment(c,a,b){
+ c.save();c.globalCompositeOperation='source-over';
+ if(tool==='airbrush'){
+  const radius=Math.max(3,brush*1.8),g=c.createRadialGradient(b.x,b.y,0,b.x,b.y,radius);
+  g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');
+  c.globalAlpha=opacity*.32;c.fillStyle=g;c.beginPath();c.arc(b.x,b.y,radius,0,Math.PI*2);c.fill();
+ }else{
+  c.globalAlpha=tool==='marker'?opacity*.38:opacity;
+  c.strokeStyle=color;c.lineJoin='round';
+  c.lineCap=tool==='calligraphy'?'butt':'round';
+  c.lineWidth=tool==='pencil'?Math.max(1,brush*.35):tool==='marker'?brush*1.8:tool==='calligraphy'?brush*1.35:brush;
+  c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+ }
+ c.restore();
+}
 function drawShape(c,a,b,t){setupStroke(c);if(t==='line'){c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}else if(t==='rect'){c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);}else if(t==='ellipse'){c.beginPath();c.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);c.stroke();}}
-function pointerDown(e){if(tool==='pan')return;view.setPointerCapture(e.pointerId);const p=coords(e);drawing=true;start=p;last=p;saveHistory();const c=ctx();if(tool==='picker'){const d=vctx.getImageData(Math.floor(p.x),Math.floor(p.y),1,1).data;$('color').value=rgbHex(d[0],d[1],d[2]);color=$('color').value;drawing=false;return;}if(tool==='fill'){floodFill(c,p.x|0,p.y|0,color);drawing=false;render();return;}if(tool==='brush'||tool==='eraser'){c.save();c.globalAlpha=opacity;c.lineCap='round';c.lineJoin='round';c.lineWidth=brush;c.strokeStyle=tool==='eraser'?'rgba(0,0,0,1)':color;c.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x+.01,p.y+.01);c.stroke();c.restore();render();}}
-function pointerMove(e){if(!drawing)return;const p=coords(e),c=ctx();if(tool==='brush'||tool==='eraser'){c.save();c.globalAlpha=opacity;c.lineCap='round';c.lineJoin='round';c.lineWidth=brush;c.strokeStyle=tool==='eraser'?'rgba(0,0,0,1)':color;c.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();c.restore();render();}else{render();vctx.save();vctx.globalAlpha=.8;vctx.strokeStyle=color;vctx.lineWidth=brush;vctx.setLineDash([7,5]);drawShape(vctx,start,p,tool);vctx.restore();}last=p;}
+function pointerDown(e){if(tool==='pan')return;view.setPointerCapture(e.pointerId);const p=coords(e);drawing=true;start=p;last=p;saveHistory();const c=ctx();if(tool==='picker'){const d=vctx.getImageData(Math.floor(p.x),Math.floor(p.y),1,1).data;$('color').value=rgbHex(d[0],d[1],d[2]);color=$('color').value;drawing=false;return;}if(tool==='fill'){floodFill(c,p.x|0,p.y|0,color);drawing=false;render();return;}if(['brush','pencil','marker','airbrush','calligraphy','eraser'].includes(tool)){if(tool==='eraser'){c.save();c.globalAlpha=opacity;c.lineCap='round';c.lineWidth=brush;c.globalCompositeOperation='destination-out';c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x+.01,p.y+.01);c.stroke();c.restore();}else{drawBrushSegment(c,p,{x:p.x+.01,y:p.y+.01});}render();}}
+function pointerMove(e){if(!drawing)return;const p=coords(e),c=ctx();if(['brush','pencil','marker','airbrush','calligraphy','eraser'].includes(tool)){if(tool==='eraser'){c.save();c.globalAlpha=opacity;c.lineCap='round';c.lineWidth=brush;c.globalCompositeOperation='destination-out';c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();c.restore();}else{drawBrushSegment(c,last,p);}render();}else{render();vctx.save();vctx.globalAlpha=.8;vctx.strokeStyle=color;vctx.lineWidth=brush;vctx.setLineDash([7,5]);drawShape(vctx,start,p,tool);vctx.restore();}last=p;}
 function pointerUp(e){if(!drawing)return;const p=coords(e);if(['line','rect','ellipse'].includes(tool))drawShape(ctx(),start,p,tool);drawing=false;render();}
 view.addEventListener('pointerdown',pointerDown);view.addEventListener('pointermove',pointerMove);view.addEventListener('pointerup',pointerUp);view.addEventListener('pointercancel',pointerUp);
 function rgbHex(r,g,b){return '#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');}
 function floodFill(c,x,y,hex){const im=c.getImageData(0,0,W,H),d=im.data,i=(y*W+x)*4,target=[d[i],d[i+1],d[i+2],d[i+3]],m=parseInt(hex.slice(1),16),fill=[m>>16&255,m>>8&255,m&255,Math.round(opacity*255)];if(target.every((v,k)=>v===fill[k]))return;const stack=[[x,y]],seen=new Uint8Array(W*H);while(stack.length){const [px,py]=stack.pop();if(px<0||py<0||px>=W||py>=H)continue;const n=py*W+px;if(seen[n])continue;seen[n]=1;const j=n*4;if(Math.abs(d[j]-target[0])+Math.abs(d[j+1]-target[1])+Math.abs(d[j+2]-target[2])+Math.abs(d[j+3]-target[3])>35)continue;d[j]=fill[0];d[j+1]=fill[1];d[j+2]=fill[2];d[j+3]=fill[3];stack.push([px+1,py],[px-1,py],[px,py+1],[px,py-1]);}c.putImageData(im,0,0);}
-function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));$('toolStatus').textContent=({brush:'Brush',eraser:'Eraser',fill:'Fill',picker:'Color Picker',line:'Line',rect:'Rectangle',ellipse:'Ellipse',pan:'Pan'})[t];}
+function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));$('toolStatus').textContent=({brush:'Brush',pencil:'Pencil',marker:'Marker',airbrush:'Airbrush',calligraphy:'Calligraphy',eraser:'Eraser',fill:'Fill',picker:'Color Picker',line:'Line',rect:'Rectangle',ellipse:'Ellipse',pan:'Pan'})[t];}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 $('color').oninput=e=>color=e.target.value;$('size').oninput=e=>{brush=+e.target.value;$('sizeVal').textContent=brush;};$('opacity').oninput=e=>{opacity=+e.target.value/100;$('opacityVal').textContent=e.target.value+'%';};
 $('undoBtn').onclick=()=>{if(!undo.length)return;redo.push(snapshot());restore(undo.pop());};$('redoBtn').onclick=()=>{if(!redo.length)return;undo.push(snapshot());restore(redo.pop());};
